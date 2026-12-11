@@ -146,7 +146,7 @@ test.describe("일정", () => {
     await card.getByRole("button", { name: "사진 1 크게 보기" }).click();
     await expect(page.getByRole("dialog", { name: "사진 보기" }).locator("img")).toBeVisible();
     await shot(page, "46-photo-viewer");
-    await page.getByRole("button", { name: "닫기" }).click();
+    await page.getByRole("button", { name: "뒤로" }).click();
     // clean up
     await card.getByRole("button", { name: "QA 사진 일정" }).click();
     await page.getByRole("button", { name: "삭제" }).click();
