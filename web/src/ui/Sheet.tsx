@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useBackClose } from "./useBackClose";
 
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   useEffect(() => {
@@ -7,6 +8,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+  useBackClose(onClose);
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />

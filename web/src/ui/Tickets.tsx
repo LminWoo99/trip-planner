@@ -5,6 +5,7 @@ import type { Booking } from "../domain/types";
 import { fileUrl } from "../infra/photos";
 import { useFileToken } from "./Photos";
 import { toast } from "./toast";
+import { useBackClose } from "./useBackClose";
 
 /** Small ticket thumbnails on a booking; tap to open the full-screen viewer. */
 export function TicketStrip({ booking }: { booking: Booking }) {
@@ -43,6 +44,7 @@ export function TicketViewer({ booking, start = 0, onClose }: { booking: Booking
     window.addEventListener("keydown", onKey);
     return () => { void lock?.release(); window.removeEventListener("keydown", onKey); };
   }, [onClose]);
+  useBackClose(onClose);
 
   // offline the token request fails; any token string still hits the cache (keyed without it)
   const src = n ? fileUrl("bookings", booking.id, booking.files[i], tok ?? "offline") : null;
