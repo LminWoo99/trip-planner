@@ -8,10 +8,12 @@ import { PhotoStrip } from "../Photos";
 
 const RAIL_ICON = { flight: Plane, move: Bus } as const;
 
-export function Marker({ item, n }: { item: Item; n: number | null }) {
+export function Marker({ item, n, onLocate }: { item: Item; n: number | null; onLocate?: () => void }) {
   const Rail = RAIL_ICON[item.cat as keyof typeof RAIL_ICON];
   if (Rail && n === null) return <span className="mk"><Rail className="icon" /></span>;
-  return n !== null ? <span className={`mk ${item.done ? "done" : ""}`}>{n}</span> : <span className="mk dot" />;
+  if (n === null) return <span className="mk dot" />;
+  if (onLocate) return <button type="button" className={`mk locate ${item.done ? "done" : ""}`} onClick={onLocate} aria-label={`지도에서 ${n}번 보기`}>{n}</button>;
+  return <span className={`mk ${item.done ? "done" : ""}`}>{n}</span>;
 }
 
 export function GapRow({ from, to, onOpen }: { from: LatLng; to: LatLng; onOpen: () => void }) {
@@ -38,18 +40,21 @@ interface Props {
   /** linked booking that has ticket images */
   ticket?: Booking | null;
   onTicket?: (b: Booking) => void;
+  /** shows this stop on the day map (or walks there in game mode) */
+  onLocate?: () => void;
+  selected?: boolean;
 }
 
 const isLongMemo = (m: string) => m.length > 70 || m.split("\n").length > 2;
 
-export function ItemRow({ item, n, onOpen, onToggle, onRoute, className = "", ticket, onTicket }: Props) {
+export function ItemRow({ item, n, onOpen, onToggle, onRoute, className = "", ticket, onTicket, onLocate, selected = false }: Props) {
   const CatIcon = CATEGORY_ICON[item.cat];
   const [memoOpen, setMemoOpen] = useState(false);
   const km = item.stops.length ? courseKm(item.stops) : 0;
   return (
-    <div className={`tl-row ${className}`}>
+    <div className={`tl-row ${className} ${selected ? "is-focus" : ""}`}>
       <div className="tl-rail">
-        <Marker item={item} n={n} />
+        <Marker item={item} n={n} onLocate={onLocate} />
         {item.time && <span className="tl-time">{item.time}</span>}
       </div>
       <div className={`card ${item.done ? "is-done" : ""}`}>
