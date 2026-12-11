@@ -67,6 +67,9 @@ export function ScheduleScreen({ onSelectionBar }: { onSelectionBar: (shown: boo
   const [ticketOpen, setTicketOpen] = useState<Booking | null>(null);
   const [aiPlan, setAiPlan] = useState(false);
   const [addMenu, setAddMenu] = useState(false);
+  // the stop shown on the day map; seq lets the same stop be asked for again
+  const [mapFocus, setMapFocus] = useState<{ id: string; seq: number } | null>(null);
+  const dayTop = useRef<HTMLDivElement>(null);
   const canAi = !!currentUser()?.perms.includes("ai");
   const { spots, forecast } = useForecast(day?.city ?? "");
   useEffect(() => { onSelectionBar(edit && selected.size > 0); }, [edit, selected, onSelectionBar]);
@@ -116,10 +119,15 @@ export function ScheduleScreen({ onSelectionBar }: { onSelectionBar: (shown: boo
   const mapNote = basisLabel ? `${basisLabel} 동선`
     : `${day.n}일차 동선`;
 
+  const focusOnMap = (id: string, fromRail: boolean) => {
+    setMapFocus((f) => (f?.id === id && !fromRail ? null : { id, seq: (f?.seq ?? 0) + 1 }));
+    if (fromRail) dayTop.current?.querySelector(".map")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   const goDay = (i: number) => {
     const next = Math.max(0, Math.min(days.length - 1, i));
     setDayIdx(next);
     setSelected(new Set());
+    setMapFocus(null);
     try { sessionStorage.setItem(DAY_KEY, String(next)); } catch { /* ignore */ }
     scroller.current?.scrollTo({ top: 0 });
   };
@@ -132,6 +140,8 @@ export function ScheduleScreen({ onSelectionBar }: { onSelectionBar: (shown: boo
   };
   const resetPick = (g: Group) => void attempt(() => update("groups", g.id, { selected: "", selectedBy: "", selectedAt: "" }));
   const openNew = (group: string | null = null, branch: BranchKey | null = null) => setItemSheet({ item: null, target: { day: day.id, group, branch } });
+
+  const hasMap = effective.some((i) => i.lat !== null && i.lng !== null);
 
   // ---- timeline rows ----
   const rows: React.ReactNode[] = [];
@@ -150,7 +160,8 @@ export function ScheduleScreen({ onSelectionBar }: { onSelectionBar: (shown: boo
     }
     if (loc) { prev = loc; prevItem = it; }
     const num = it.place ? n++ : null;
-    rows.push(<ItemRow key={it.id} item={it} n={num} className={className} ticket={withTickets(it.booking)} onTicket={setTicketOpen} onOpen={() => setItemSheet({ item: it, target: { day: day.id, group: it.group, branch: it.branch } })} onToggle={() => toggleDone(it)} onRoute={() => setRouteId(it.id)} />);
+    rows.push(<ItemRow key={it.id} item={it} n={num} className={className} ticket={withTickets(it.booking)} onTicket={setTicketOpen} onOpen={() => setItemSheet({ item: it, target: { day: day.id, group: it.group, branch: it.branch } })} onToggle={() => toggleDone(it)} onRoute={() => setRouteId(it.id)}
+      onLocate={num !== null && hasMap ? () => focusOnMap(it.id, true) : undefined} selected={mapFocus?.id === it.id} />);
   };
   for (const e of entries) {
     if (e.kind === "item") { pushItem(e.item); continue; }
@@ -201,7 +212,7 @@ export function ScheduleScreen({ onSelectionBar }: { onSelectionBar: (shown: boo
         ))}
       </div>
       {/* pinned so it stays reachable however many days the trip has */}
-      <button className={`pill days-edit ${edit ? "outline" : ""}`} onClick={() => { setEdit(!edit); setSelected(new Set()); }}>
+      <button className={`pill days-edit ${edit ? "outline" : ""}`} onClick={() => { setEdit(!edit); setSelected(new Set()); setMapFocus(null); }}>
         {edit ? <><Check className="icon" />완료</> : <><ArrowUpDown className="icon" />편집</>}
       </button>
       </div>
@@ -223,11 +234,12 @@ export function ScheduleScreen({ onSelectionBar }: { onSelectionBar: (shown: boo
             ticket={nowTicket} onTicket={() => nowTicket && setTicketOpen(nowTicket)}
             onLeg={nextFrom && ns?.next && located(ns.next) ? () => setLeg({ from: nextFrom.id, to: ns.next!.id }) : null} />
         )}
-        <div className="day-top">
+        <div className="day-top" ref={dayTop}>
           {!edit && <DayHead day={day} spots={spots} forecast={forecast} planned={planned} spent={spent} onEdit={() => setEditingDay(true)} basis={basisLabel} />}
           {edit && <div className="day-head"><h2>{day.n}일차 <span style={{ color: "var(--ink3)", fontWeight: 500, fontSize: 15 }}>{shortDay(day.date)}</span></h2></div>}
-          {effective.some((i) => i.lat !== null && i.lng !== null)
-            ? <Suspense fallback={<div className="map" />}><DayMap stops={effective.filter((i) => numbers.has(i.id)).map((item) => ({ n: numbers.get(item.id)!, item }))} note={mapNote} terrain={terrain} /></Suspense>
+          {hasMap
+            ? <Suspense fallback={<div className="map" />}><DayMap stops={effective.filter((i) => numbers.has(i.id)).map((item) => ({ n: numbers.get(item.id)!, item }))} note={mapNote} terrain={terrain}
+              nextId={ns?.next?.id ?? null} focus={edit ? null : mapFocus} onPin={(id) => focusOnMap(id, false)} dayN={day.n} dateLabel={shortDay(day.date)} /></Suspense>
             : <NoMap unlocated={effective.filter((i) => i.place).length} />}
         </div>
         {edit ? (
