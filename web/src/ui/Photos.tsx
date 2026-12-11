@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
+import { useBackClose } from "./useBackClose";
 import { fileToken, fileUrl, photoUrl, type FileCollection } from "../infra/photos";
 
 /** Current file token for protected photos; renewed while the screen is open. */
@@ -41,19 +42,10 @@ export function PhotoStrip({ itemId, photos }: { itemId: string; photos: readonl
 export function PhotoViewer({ itemId, photos, start, token, onClose }: { itemId: string; photos: readonly string[]; start: number; token: string; onClose: () => void }) {
   const [i, setI] = useState(start);
   const touch = useRef<number | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const go = (d: number) => setI((x) => Math.max(0, Math.min(photos.length - 1, x + d)));
-  // phone back closes the viewer instead of leaving the app; every close goes through history.back()
-  const close = () => history.back();
+  useBackClose(onClose);
   useEffect(() => {
-    if (!history.state?.photoViewer) history.pushState({ ...history.state, photoViewer: true }, "");
-    const onPop = () => onCloseRef.current();
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
@@ -64,7 +56,7 @@ export function PhotoViewer({ itemId, photos, start, token, onClose }: { itemId:
       onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (s === null) return; const dx = e.changedTouches[0].clientX - s; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
       <img src={photoUrl(itemId, photos[i], token, "1200x0")} alt={`사진 ${i + 1}`} />
       <div className="viewer-bar">
-        <button className="viewer-back" onClick={close} aria-label="뒤로"><ChevronLeft className="icon" />뒤로</button>
+        <button className="viewer-back" onClick={onClose} aria-label="뒤로"><ChevronLeft className="icon" />뒤로</button>
         <span className="num">{i + 1} / {photos.length}</span>
       </div>
       {i > 0 && <button className="viewer-nav left" onClick={() => go(-1)} aria-label="이전 사진"><ChevronLeft className="icon" /></button>}
