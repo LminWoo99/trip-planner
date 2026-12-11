@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
+import { useBackClose } from "./useBackClose";
 import { fileToken, fileUrl, photoUrl, type FileCollection } from "../infra/photos";
 
 /** Current file token for protected photos; renewed while the screen is open. */
@@ -41,23 +43,26 @@ export function PhotoViewer({ itemId, photos, start, token, onClose }: { itemId:
   const [i, setI] = useState(start);
   const touch = useRef<number | null>(null);
   const go = (d: number) => setI((x) => Math.max(0, Math.min(photos.length - 1, x + d)));
+  useBackClose(onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-  return (
+  // portal: a dimmed (past) card would make the viewer see-through and keep it under the tab bar
+  return createPortal(
     <div className="viewer" role="dialog" aria-modal="true" aria-label="사진 보기"
       onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
       onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (s === null) return; const dx = e.changedTouches[0].clientX - s; if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
       <img src={photoUrl(itemId, photos[i], token, "1200x0")} alt={`사진 ${i + 1}`} />
       <div className="viewer-bar">
+        <button className="viewer-back" onClick={onClose} aria-label="뒤로"><ChevronLeft className="icon" />뒤로</button>
         <span className="num">{i + 1} / {photos.length}</span>
-        <button className="icon-btn" style={{ color: "#fff" }} onClick={onClose} aria-label="닫기"><X className="icon" /></button>
       </div>
       {i > 0 && <button className="viewer-nav left" onClick={() => go(-1)} aria-label="이전 사진"><ChevronLeft className="icon" /></button>}
       {i < photos.length - 1 && <button className="viewer-nav right" onClick={() => go(1)} aria-label="다음 사진"><ChevronRight className="icon" /></button>}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
